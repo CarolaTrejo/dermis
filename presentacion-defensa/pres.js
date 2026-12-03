@@ -332,13 +332,18 @@
     const cs = String(i + 1).padStart(2, '0') + ' / ' + S.length;
     if (count._t !== cs) { count.textContent = cs; count._t = cs; }
     progSegs.forEach((p, k) => { const b = k < i ? '#B9AEFA' : k === i ? '#FFFFFF' : 'rgba(255,255,255,.22)'; if (p._b !== b) { p.style.background = b; p._b = b; } });
-    // videos reales: avanzan con la diapositiva y quedan quietos en su último cuadro
+    // videos reales: avanzan con la diapositiva y se repiten en loop
     S.forEach((x, k) => x.vids && x.vids.forEach(o => {
       if (k !== i) { if (!o.v.paused) o.v.pause(); return; }
       const target = lt < o.vd ? 0 : (lt - o.vd) % (o.len - .1);
       if (RENDER) { o.target = target; return; }
-      const run = playing && lt >= o.vd && lt < o.vd + o.len - .05;
-      if (run) { if (o.v.paused) { try { o.v.currentTime = target; } catch (e) { } o.v.play().catch(() => { }); } else if (Math.abs(o.v.currentTime - target) > .35) { try { o.v.currentTime = target; } catch (e) { } } }
+      // en reproducción el video corre en loop por su cuenta (también mientras la diapositiva espera en modo manual)
+      if (!o.v.loop) o.v.loop = true;
+      const run = playing && lt >= o.vd;
+      if (run) {
+        if (o.v.paused) { try { o.v.currentTime = target; } catch (e) { } o.v.play().catch(() => { }); }
+        else if (window.__dermisSeek) { try { o.v.currentTime = target; } catch (e) { } }
+      }
       else { if (!o.v.paused) o.v.pause(); if (Math.abs(o.v.currentTime - target) > .05) { try { o.v.currentTime = target; } catch (e) { } } }
     }));
   }
@@ -362,7 +367,7 @@
   const fmt = v => Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0');
   function ui() { pp.textContent = playing ? '❚❚' : '▶'; scrub.value = T; tm.textContent = fmt(T) + ' / ' + fmt(DUR); modeB.textContent = manual ? 'Avance: manual' : 'Avance: auto'; modeB.classList.toggle('on', manual); }
   function syncMusic() { if (music && music.readyState > 0) { try { music.currentTime = T % (music.duration || 1e9); } catch (e) { } } }
-  function setT(v, keepPlaying) { T = cl(v, 0, DUR); holdAt = null; render(T); ui(); syncMusic(); }
+  function setT(v, keepPlaying) { T = cl(v, 0, DUR); holdAt = null; window.__dermisSeek = true; render(T); window.__dermisSeek = false; ui(); syncMusic(); }
   function play() {
     if (T >= DUR - .05) setT(0);
     playing = true; last = performance.now(); $('startHint').style.display = 'none';
