@@ -280,6 +280,7 @@
     });
     s.animEnd = Math.max(1, ...s.anims.map(x => x.d + x.dur));
     s.vids = Array.from(el.querySelectorAll('video')).map(v => ({ v, len: +v.dataset.len, vd: +v.dataset.vd }));
+    if (!RENDER) s.vids.forEach(o => { o.v.loop = true; o.v.addEventListener('ended', () => { try { o.v.currentTime = 0; } catch (e) { } o.v.play().catch(() => { }); }); });
     if (s.vids.length) s.animEnd = 1e9;
   });
   window.PRES = { DUR, slides: S.map(s => ({ start: s.start, end: s.end, animEnd: s.animEnd })) };
@@ -343,6 +344,12 @@
       if (run) {
         if (o.v.paused) { try { o.v.currentTime = target; } catch (e) { } o.v.play().catch(() => { }); }
         else if (window.__dermisSeek) { try { o.v.currentTime = target; } catch (e) { } }
+        else {
+          // vigilancia: si el video se trabó (no avanza), lo destraba y lo vuelve a reproducir
+          const ct = o.v.currentTime, now = performance.now();
+          if (o._ct !== ct) { o._ct = ct; o._t = now; }
+          else if (now - (o._t || now) > 900) { const d = o.v.duration || o.len; try { o.v.currentTime = ct >= d - .25 ? 0 : ct + .05; } catch (e) { } o.v.play().catch(() => { }); o._t = now; }
+        }
       }
       else { if (!o.v.paused) o.v.pause(); if (Math.abs(o.v.currentTime - target) > .05) { try { o.v.currentTime = target; } catch (e) { } } }
     }));
